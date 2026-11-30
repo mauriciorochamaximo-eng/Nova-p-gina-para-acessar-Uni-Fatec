@@ -1,1 +1,46 @@
 
+name: Gerar APK experimental
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'Gestor_Academico_API.zip'
+      - '.github/workflows/android.yml'
+      - 'app/**'
+      - '*.gradle'
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Preparar projeto
+        run: |
+          if [ -f Gestor_Academico_API.zip ]; then
+            unzip -q -o Gestor_Academico_API.zip -d projeto
+            echo 'PROJECT=projeto' >> "$GITHUB_ENV"
+          else
+            echo 'PROJECT=.' >> "$GITHUB_ENV"
+          fi
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - name: Preparar Android SDK
+        run: sdkmanager "platforms;android-35" "build-tools;35.0.0"
+      - name: Compilar APK
+        run: gradle -p "$PROJECT" assembleDebug --no-daemon
+      - name: Verificar APK
+        run: |
+          mkdir -p entrega
+          cp "$PROJECT/app/build/outputs/apk/debug/app-debug.apk" entrega/Gestor-Academico-API.apk
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify entrega/Gestor-Academico-API.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Gestor-Academico-API
+          path: entrega/Gestor-Academico-API.apk
+          if-no-files-found: error
